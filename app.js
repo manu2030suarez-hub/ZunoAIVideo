@@ -85,7 +85,7 @@ async function generateVideo(){
   const response=await fetch(WORKER_URL+"/generate",{method:"POST",body:form});
   if(!response.ok||!response.body){let message="Error HTTP "+response.status;try{const data=await response.json();if(data.error)message=data.error}catch{}throw new Error(message)}
   const videoUrl=await consumeStream(response.body);
-  resultVideo.src=videoUrl;downloadVideo.href=videoUrl;downloadVideo.target="_blank";downloadVideo.rel="noreferrer";videoResult.hidden=false;emptyResult.hidden=true;resultState.textContent="Video listo";setStatus("¡Tu video está generado! Podés reproducirlo y descargarlo.","success");
+  resultVideo.src=videoUrl;downloadVideo.href=WORKER_URL+"/download?url="+encodeURIComponent(videoUrl);downloadVideo.removeAttribute("target");downloadVideo.removeAttribute("rel");videoResult.hidden=false;emptyResult.hidden=true;resultState.textContent="Video listo";setStatus("¡Tu video está generado! Podés reproducirlo y descargarlo.","success");
   resultVideo.load();
  }catch(error){
   emptyResult.hidden=false;videoResult.hidden=true;resultState.textContent="No se pudo generar";
