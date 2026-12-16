@@ -11,7 +11,7 @@ Proyecto personal para animar una fotografía y generar un clip MP4 real a parti
 
 ## Importante: límites del modo gratuito
 
-La GPU del Space es compartida. Puede haber cola, arranque en frío, interrupciones o límites de uso; el servicio público puede cambiar o dejar de estar disponible. La configuración actual limita la duración a 4,5 segundos. No hay garantía de disponibilidad ni de generación ilimitada. El alojamiento del sitio y el Worker tienen planes gratuitos, sujetos a sus límites.
+La GPU del Space es compartida. Puede haber cola, arranque en frío, interrupciones o límites de uso; el servicio público puede cambiar o dejar de estar disponible. La configuración actual limita la duración a 4,5 segundos. No hay garantía de disponibilidad ni de generación ilimitada. El alojamiento del sitio y el Worker tienen planes gratuitos, sujetos a sus límites. El modelo anima la foto de referencia, pero no garantiza conservar cada rasgo facial perfectamente ni obedecer cualquier escena compleja. El repositorio y GitHub Pages son públicos: cualquiera que tenga la URL puede abrir la web; esta primera versión no tiene inicio de sesión.
 
 La imagen seleccionada se envía al Space público de Hugging Face para procesar el video. No subas fotografías de otras personas sin su permiso.
 
