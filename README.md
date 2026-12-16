@@ -17,7 +17,7 @@ La imagen seleccionada se envía al Space público de Hugging Face para procesar
 
 ## Publicar la web
 
-El workflow `.github/workflows/pages.yml` publica automáticamente la raíz del repositorio en GitHub Pages cada vez que se actualiza `main`. En GitHub, abrí Settings → Pages y seleccioná GitHub Actions como fuente si todavía no está configurado.
+El workflow `.github/workflows/pages.yml` publica automáticamente la raíz del repositorio en GitHub Pages cada vez que se actualiza `main` e intenta habilitar Pages desde Actions. Si GitHub rechaza la primera activación, entrá una vez en Settings → Pages y seleccioná GitHub Actions como fuente.
 
 URL esperada: https://manu2030suarez-hub.github.io/ZunoAIVideo/
 
