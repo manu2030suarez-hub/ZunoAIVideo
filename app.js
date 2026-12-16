@@ -15,11 +15,30 @@ const videoResult=document.getElementById("videoResult");
 const resultVideo=document.getElementById("resultVideo");
 const downloadVideo=document.getElementById("downloadVideo");
 const resultState=document.getElementById("resultState");
+const progressWrap=document.getElementById("progressWrap");
+const progressLabel=document.getElementById("progressLabel");
+const progressPercent=document.getElementById("progressPercent");
+const progressTrack=document.getElementById("progressTrack");
+const progressFill=document.getElementById("progressFill");
+const progressHint=document.getElementById("progressHint");
 let photoUrl="";
 let toastTimer;
 let busy=false;
 function notify(message){toast.textContent=message;toast.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove("show"),4000)}
 function setStatus(message,tone="info"){status.textContent=message;status.dataset.tone=tone}
+function setProgress(value,label,hint,indeterminate=false){
+ progressWrap.hidden=false;
+ if(label)progressLabel.textContent=label;
+ if(hint)progressHint.textContent=hint;
+ if(indeterminate){progressPercent.textContent="…";progressTrack.removeAttribute("aria-valuenow");progressFill.classList.add("indeterminate");}
+ else{const n=Math.max(0,Math.min(100,Math.round(value)));progressPercent.textContent=n+"%";progressTrack.setAttribute("aria-valuenow",String(n));progressFill.classList.remove("indeterminate");progressFill.style.width=n+"%";}
+}
+function findProgress(value){
+ if(!value||typeof value!=="object")return null;
+ for(const key of ["progress","percentage","percent"]){const n=Number(value[key]);if(Number.isFinite(n)&&n>=0&&n<=100)return n<=1?n*100:n;}
+ for(const child of Object.values(value)){if(child&&typeof child==="object"){const found=findProgress(child);if(found!==null)return found;}}
+ return null;
+}
 function loadPhoto(file){
  if(!file)return;
  if(!["image/jpeg","image/png","image/webp"].includes(file.type)){notify("Elegí una imagen JPG, PNG o WEBP.");return}
@@ -55,6 +74,13 @@ async function consumeStream(stream){
   const chunks=buffer.split(/\r?\n\r?\n/);buffer=chunks.pop()||"";
   for(const chunk of chunks){
    const event=parseEvent(chunk);if(!event)continue;
+   if(event.name==="progress"||event.name==="generating"||event.name==="status"){
+    let payload;try{payload=JSON.parse(event.data)}catch{payload=null}
+    const pct=findProgress(payload);
+    if(pct!==null)setProgress(pct,"Generando video…","Porcentaje informado directamente por el motor Wan 2.2.");
+    else if(event.name==="generating")setProgress(0,"La IA está generando…","El motor está trabajando; todavía no informó un porcentaje.",true);
+    else if(event.name==="status")setProgress(0,"Procesando…",typeof payload==="string"?payload:"El motor está procesando tu solicitud.",true);
+   }
    if(event.name==="error"){
     let message=event.data;try{const parsed=JSON.parse(event.data);if(typeof parsed==="string")message=parsed}catch{}
     throw new Error(message||"El motor informó un error.");
@@ -63,6 +89,7 @@ async function consumeStream(stream){
     let result;try{result=JSON.parse(event.data)}catch{throw new Error("El motor devolvió un resultado ilegible.")}
     const url=extractVideoUrl(Array.isArray(result)?result[0]:result);
     if(!url)throw new Error("La generación terminó, pero no llegó el archivo de video.");
+    setProgress(100,"¡Video listo!","Generación completada.");
     return url;
    }
   }
@@ -75,7 +102,7 @@ async function generateVideo(){
  if(!input.files.length){notify("Primero subí una fotografía.");return}
  if(!promptBox.value.trim()){notify("Describí qué querés que suceda en el video.");return}
  if(!WORKER_URL){notify("Falta configurar la dirección del motor. Revisá config.js y los pasos de instalación.");setStatus("El sitio está listo, pero todavía hay que publicar el Worker gratuito de Cloudflare y pegar su URL en config.js.","error");return}
- setBusy(true);setStatus("Preparando tu imagen y enviándola al modelo Wan 2.2…");
+ setBusy(true);setStatus("Preparando tu imagen y enviándola al modelo Wan 2.2…");setProgress(3,"Preparando…","Validando la foto y enviando la solicitud.");
  emptyResult.hidden=true;videoResult.hidden=true;resultState.textContent="Generando…";
  let loadingIndex=0;
  const messages=["Subiendo tu fotografía…","Esperando un espacio libre en la GPU…","La IA está animando la escena…","Procesando los fotogramas…","Preparando el MP4…"];
@@ -84,12 +111,13 @@ async function generateVideo(){
   const form=new FormData();form.append("image",input.files[0]);form.append("params",JSON.stringify({prompt:promptBox.value.trim(),duration_seconds:Number(document.getElementById("duration").value)}));
   const response=await fetch(WORKER_URL+"/generate",{method:"POST",body:form});
   if(!response.ok||!response.body){let message="Error HTTP "+response.status;try{const data=await response.json();if(data.error)message=data.error}catch{}throw new Error(message)}
+  setProgress(12,"Solicitud recibida…","Conectado con el motor. Esperando la cola y los eventos de generación.",true);
   const videoUrl=await consumeStream(response.body);
   resultVideo.src=videoUrl;downloadVideo.href=WORKER_URL+"/download?url="+encodeURIComponent(videoUrl);downloadVideo.removeAttribute("target");downloadVideo.removeAttribute("rel");videoResult.hidden=false;emptyResult.hidden=true;resultState.textContent="Video listo";setStatus("¡Tu video está generado! Podés reproducirlo y descargarlo.","success");
   resultVideo.load();
  }catch(error){
   emptyResult.hidden=false;videoResult.hidden=true;resultState.textContent="No se pudo generar";
-  setStatus((error instanceof Error?error.message:String(error))+" Si el espacio está ocupado, esperá un momento y reintentá.","error");
+  setStatus((error instanceof Error?error.message:String(error))+" Si el espacio está ocupado, esperá un momento y reintentá.","error");progressWrap.hidden=false;setProgress(0,"Generación interrumpida","No se completó el video. Corregí el problema y volvé a intentarlo.",true);
  }finally{clearInterval(timer);setBusy(false)}
 }
 generate.addEventListener("click",generateVideo);
