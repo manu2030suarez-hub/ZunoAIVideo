@@ -11,6 +11,24 @@ export default {
     if (request.method === "GET" && url.pathname === "/health") {
       return cors(json({ok:true, provider:"Hugging Face Space / Wan 2.2"}), origin, env);
     }
+    if (request.method === "GET" && url.pathname === "/download") {
+      try {
+        const target = new URL(url.searchParams.get("url") || "");
+        const base = new URL(env.HF_SPACE_BASE || "https://cbensimon-wan2-2-fp8da-aoti-preview2.hf.space");
+        if (target.origin !== base.origin || !target.pathname.startsWith("/gradio_api/file=")) {
+          return cors(json({error:"URL de descarga no permitida."},400),origin,env);
+        }
+        const upstream = await fetch(target.toString());
+        if (!upstream.ok || !upstream.body) return cors(json({error:"No se pudo recuperar el MP4 ("+upstream.status+")."},502),origin,env);
+        const headers = new Headers();
+        headers.set("Content-Type",upstream.headers.get("Content-Type") || "video/mp4");
+        headers.set("Content-Disposition",'attachment; filename="zuno-ai-video.mp4"');
+        headers.set("Cache-Control","private, no-store");
+        return cors(new Response(upstream.body,{status:200,headers}),origin,env);
+      } catch {
+        return cors(json({error:"Enlace de descarga inválido."},400),origin,env);
+      }
+    }
     if (request.method !== "POST" || url.pathname !== "/generate") {
       return cors(json({error:"Ruta no encontrada"} ,404), origin, env);
     }
