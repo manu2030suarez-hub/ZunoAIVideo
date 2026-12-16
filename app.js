@@ -109,7 +109,11 @@ async function generateVideo(){
  const messages=["Subiendo tu fotografía…","Esperando un espacio libre en la GPU…","La IA está animando la escena…","Procesando los fotogramas…","Preparando el MP4…"];
  const timer=setInterval(()=>{loadingIndex=Math.min(loadingIndex+1,messages.length-1);setStatus(messages[loadingIndex])},10000);
  try{
-  const form=new FormData();form.append("image",input.files[0]);form.append("params",JSON.stringify({prompt:promptBox.value.trim(),duration_seconds:Number(document.getElementById("duration").value)}));
+  const form=new FormData();form.append("image",input.files[0]);
+  const userAction=promptBox.value.trim();
+  const identityGuidance="Use the uploaded photo as the exact identity reference and exact first frame. It is the same real person throughout the entire clip. Preserve the person's recognizable face, facial proportions, eyes, nose, mouth, jawline, skin tone, age, hairstyle and hair color. Do not beautify, reinterpret, replace or redesign the face. Keep clothing and background unchanged unless the user's instruction explicitly asks to change them. Perform only the main action requested by the user, clearly and naturally. Use one continuous shot. Keep the camera fixed unless camera movement is explicitly requested. Natural subtle motion; realistic anatomy; stable facial details in every frame.";
+  const finalPrompt=userAction+". "+identityGuidance;
+  form.append("params",JSON.stringify({prompt:finalPrompt,duration_seconds:Number(document.getElementById("duration").value)}));
   const response=await fetch(WORKER_URL+"/generate",{method:"POST",body:form});
   if(!response.ok||!response.body){let message="Error HTTP "+response.status;try{const data=await response.json();if(data.error)message=data.error}catch{}throw new Error(message)}
   setProgress(12,"Solicitud recibida…","Conectado con el motor. Esperando la cola y los eventos de generación.",true);
