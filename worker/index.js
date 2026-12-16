@@ -50,7 +50,7 @@ export default {
         const paths = await up.json();
         if(!Array.isArray(paths) || paths.length < 2) throw new Error("Wan Animate no recibió correctamente los dos archivos.");
         const makeFileData = (path,file) => ({path,url:base+"/gradio_api/file="+path,orig_name:file.name || "zuno-upload",size:file.size,mime_type:file.type,meta:{_type:"gradio.FileData"}});
-        const data = [makeFileData(paths[0],video),duration,makeFileData(paths[1],image),"Pose Retarget","Low Res",null];
+        const data = [makeFileData(paths[0],video),duration,makeFileData(paths[1],image),"Pose Retarget","Medium Res",null];
         const job = await fetch(base+"/gradio_api/call/animate_scene",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({data})});
         if(!job.ok) {
           const detail = await job.text();
