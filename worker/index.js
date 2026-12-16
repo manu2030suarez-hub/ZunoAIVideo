@@ -1,7 +1,7 @@
 // ZUNO AI VIDEO — free image-to-video proxy
 // Uses the public Wan 2.2 Hugging Face Space. GPU is shared and availability is not guaranteed.
 // Adapted from the MIT-licensed NiftyVid project: https://github.com/IgorCSIS/nifty-vid
-const DEFAULT_NEGATIVE_PROMPT = "色调艳丽, 过曝, 静态, 细节模糊不清, 字幕, 风格, 作品, 画作, 画面, 静止, 整体发灰, 最差质量, 低质量, JPEG压缩残留, 丑陋的, 残缺的, 多余的手指, 画得不好的手部, 画得不好的脸部, 畸形的, 毁容的, 形态畸形的肢体, 手指融合, 静止不动的画面, 杂乱的背景, 三条腿, 背景人很多, 倒着走";
+const DEFAULT_NEGATIVE_PROMPT = "色调艳丽, 过曝, 静态, 细节模糊不清, 字幕, 风格, 作品, 画作, 画面, 静止, 整体发灰, 最差质量, 低质量, JPEG压缩残留, 丑陋的, 残缺的, 多余的手指, 画得不好的手部, 画得不好的脸部, 畸形的, 毁容的, 形态畸形的肢体, 手指融合, 静止不动的画面, 杂乱的背景, 三条腿, 背景人很多, 倒着走, different person, different identity, face swap, altered face, changed facial features, different eyes, different nose, different mouth, different jawline, changed skin tone, changed age, changed hairstyle, face distortion, deformed face, asymmetrical face, melted face, duplicate face, blurry face, flickering face, inconsistent facial identity, unwanted camera movement, unwanted scene change";
 
 export default {
   async fetch(request, env) {
