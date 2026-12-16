@@ -1,5 +1,14 @@
 const WORKER_URL=(window.ZUNO_WORKER_URL||"").replace(/\/$/,"");
 const HF_SPACE_BASE="https://cbensimon-wan2-2-fp8da-aoti-preview2.hf.space";
+const ANIMATE_SPACE_BASE="https://alexnasa-wan2-2-animate-zerogpu.hf.space";
+const motionInput=document.getElementById("motionVideoInput");
+const motionPreview=document.getElementById("motionVideoPreview");
+const motionName=document.getElementById("motionVideoName");
+const motionReference=document.getElementById("motionReference");
+const photoModeBtn=document.getElementById("photoModeBtn");
+const motionModeBtn=document.getElementById("motionModeBtn");
+const promptFields=document.querySelectorAll(".prompt-field");
+let motionUrl="";let creationMode="photo";
 const input=document.getElementById("photoInput");
 const zone=document.getElementById("dropZone");
 const preview=document.getElementById("photoPreview");
@@ -53,11 +62,11 @@ remove.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();if(ph
 zone.addEventListener("drop",e=>loadPhoto(e.dataTransfer.files[0]));
 promptBox.addEventListener("input",()=>count.textContent=promptBox.value.length);
 document.querySelectorAll("[data-prompt]").forEach(button=>button.addEventListener("click",()=>{promptBox.value=button.dataset.prompt;count.textContent=promptBox.value.length;promptBox.focus()}));
-function extractVideoUrl(value){
+function extractVideoUrl(value,base=HF_SPACE_BASE){
  if(typeof value==="string")return value.startsWith("http")?value:base+"/gradio_api/file="+value;
  if(value&&typeof value==="object"){
   if(typeof value.url==="string")return value.url;
-  if(typeof value.path==="string")return HF_SPACE_BASE+"/gradio_api/file="+value.path;
+  if(typeof value.path==="string")return base+"/gradio_api/file="+value.path;
  }
  return "";
 }
@@ -66,7 +75,7 @@ function parseEvent(raw){
  for(const line of raw.split("\n")){if(line.startsWith("event:"))name=line.slice(6).trim();else if(line.startsWith("data:"))lines.push(line.slice(5).trim())}
  return lines.length?{name,data:lines.join("\n")}:null;
 }
-async function consumeStream(stream){
+async function consumeStream(stream,fileBase=HF_SPACE_BASE){
  const reader=stream.getReader();const decoder=new TextDecoder();let buffer="";
  while(true){
   const {value,done}=await reader.read();if(done)break;
@@ -87,7 +96,7 @@ async function consumeStream(stream){
    }
    if(event.name==="complete"){
     let result;try{result=JSON.parse(event.data)}catch{throw new Error("El motor devolvió un resultado ilegible.")}
-    const url=extractVideoUrl(Array.isArray(result)?result[0]:result);
+    const url=extractVideoUrl(Array.isArray(result)?result[0]:result,fileBase);
     if(!url)throw new Error("La generación terminó, pero no llegó el archivo de video.");
     setProgress(100,"¡Video listo!","Generación completada.");
     return url;
@@ -125,7 +134,48 @@ async function generateVideo(){
   setStatus((error instanceof Error?error.message:String(error))+" Si el espacio está ocupado, esperá un momento y reintentá.","error");progressWrap.hidden=false;setProgress(0,"Generación interrumpida","No se completó el video. Corregí el problema y volvé a intentarlo.",true);
  }finally{clearInterval(timer);setBusy(false)}
 }
-generate.addEventListener("click",generateVideo);
+
+function setCreationMode(mode){
+ creationMode=mode;const isMotion=mode==="motion";
+ photoModeBtn.classList.toggle("active",!isMotion);motionModeBtn.classList.toggle("active",isMotion);
+ photoModeBtn.setAttribute("aria-pressed",String(!isMotion));motionModeBtn.setAttribute("aria-pressed",String(isMotion));
+ motionReference.hidden=!isMotion;
+ promptFields.forEach(el=>el.hidden=isMotion);
+ document.querySelector(".left-column .field-title .number").textContent="01";
+ document.querySelector(".motion-reference .number").textContent="02";
+ generate.innerHTML=isMotion?"<span>↗</span> Copiar movimientos <b>→</b>":"<span>✧</span> Generar mi video <b>→</b>";
+ document.getElementById("generationNote").textContent=isMotion?"Wan 2.2 Animate · GPU compartida · puede haber cola y demoras.":"Gratis mientras el espacio público de IA esté disponible. Puede haber cola y demoras.";
+}
+photoModeBtn.addEventListener("click",()=>setCreationMode("photo"));
+motionModeBtn.addEventListener("click",()=>setCreationMode("motion"));
+motionInput.addEventListener("change",()=>{
+ const file=motionInput.files[0];if(!file)return;
+ if(!["video/mp4","video/quicktime","video/webm"].includes(file.type)&&! /\.(mp4|mov|webm)$/i.test(file.name)){notify("Elegí un vídeo MP4, MOV o WEBM.");motionInput.value="";return}
+ if(file.size>50*1024*1024){notify("El vídeo supera el límite de 50 MB.");motionInput.value="";return}
+ if(motionUrl)URL.revokeObjectURL(motionUrl);motionUrl=URL.createObjectURL(file);motionPreview.src=motionUrl;motionPreview.hidden=false;motionName.textContent=file.name;
+});
+async function generateMotionVideo(){
+ if(busy)return;
+ if(!input.files.length){notify("Primero subí la foto que querés animar.");return}
+ if(!motionInput.files.length){notify("Subí el vídeo del que vamos a copiar los movimientos.");return}
+ if(!WORKER_URL){notify("Falta configurar el Worker de Cloudflare.");return}
+ const refVideo=motionInput.files[0];
+ if(refVideo.size>50*1024*1024){notify("El vídeo supera el límite de 50 MB.");return}
+ setBusy(true);generate.innerHTML="<span>◌</span> Copiando movimientos…";setStatus("Preparando la foto y el vídeo de referencia para Wan 2.2 Animate…");setProgress(3,"Preparando referencias…","Subiendo foto y vídeo de movimiento.");
+ emptyResult.hidden=true;videoResult.hidden=true;resultState.textContent="Animando…";
+ try{
+  const form=new FormData();form.append("image",input.files[0]);form.append("video",refVideo);form.append("duration_seconds",document.getElementById("motionDuration").value);
+  const response=await fetch(WORKER_URL+"/animate",{method:"POST",body:form});
+  if(!response.ok||!response.body){let message="Error HTTP "+response.status;try{const data=await response.json();if(data.error)message=data.error}catch{}throw new Error(message)}
+  setProgress(12,"Referencias recibidas…","Wan 2.2 Animate está preparando el movimiento. La GPU compartida puede tener cola.",true);
+  const videoUrl=await consumeStream(response.body,ANIMATE_SPACE_BASE);
+  resultVideo.src=videoUrl;downloadVideo.href=WORKER_URL+"/download-animate?url="+encodeURIComponent(videoUrl);downloadVideo.download="zuno-animacion.mp4";videoResult.hidden=false;emptyResult.hidden=true;resultState.textContent="Animación lista";setStatus("¡La animación está lista! Reproducila y descargala.","success");resultVideo.load();
+ }catch(error){
+  emptyResult.hidden=false;videoResult.hidden=true;resultState.textContent="No se pudo animar";setStatus((error instanceof Error?error.message:String(error))+" El espacio ZeroGPU puede estar ocupado o temporalmente fuera de servicio.","error");setProgress(0,"Animación interrumpida","No se completó. Revisá los archivos y volvé a intentarlo.",true);
+ }finally{setBusy(false);if(creationMode==="motion")generate.innerHTML="<span>↗</span> Copiar movimientos <b>→</b>"}
+}
+generate.addEventListener("click",()=>creationMode==="motion"?generateMotionVideo():generateVideo());
+
 
 const musicEnabled=document.getElementById("musicEnabled"),musicEditor=document.getElementById("musicEditor"),audioInput=document.getElementById("audioInput"),audioPlayer=document.getElementById("audioPlayer"),audioStart=document.getElementById("audioStart"),audioControls=document.getElementById("audioControls"),audioWaveform=document.getElementById("audioWaveform"),audioFileName=document.getElementById("audioFileName"),trimRangeLabel=document.getElementById("trimRangeLabel"),audioEndLabel=document.getElementById("audioEndLabel"),audioDurationLabel=document.getElementById("audioDurationLabel"),previewAudio=document.getElementById("previewAudio");
 let audioObjectUrl="",audioLength=0,previewStopper=null,audioContext=null;
