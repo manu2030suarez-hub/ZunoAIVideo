@@ -65,7 +65,7 @@ document.querySelectorAll("[data-prompt]").forEach(button=>button.addEventListen
 function extractVideoUrl(value,base=HF_SPACE_BASE){
  if(typeof value==="string")return value.startsWith("http")?value:base+"/gradio_api/file="+value;
  if(value&&typeof value==="object"){
-  if(typeof value.url==="string")return value.url;
+  if(typeof value.url==="string")return value.url.startsWith("http")?value.url:(value.url.startsWith("/")?base+value.url:value.url);
   if(typeof value.path==="string")return base+"/gradio_api/file="+value.path;
  }
  return "";
