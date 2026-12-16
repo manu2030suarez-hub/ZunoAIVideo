@@ -99,6 +99,7 @@ async function consumeStream(stream){
 function setBusy(value){busy=value;generate.disabled=value;generate.innerHTML=value?"<span>◌</span> Generando video…":"<span>✧</span> Generar mi video <b>→</b>"}
 async function generateVideo(){
  if(busy)return;
+ if(musicEnabled.checked){notify("El selector de música ya permite elegir y escuchar el fragmento. La sincronización de labios todavía está en integración; por ahora desactivá «Cantar con música» para generar un video normal.");setStatus("La generación con música todavía no está conectada al motor de sincronización labial.","error");return;}
  if(!input.files.length){notify("Primero subí una fotografía.");return}
  if(!promptBox.value.trim()){notify("Describí qué querés que suceda en el video.");return}
  if(!WORKER_URL){notify("Falta configurar la dirección del motor. Revisá config.js y los pasos de instalación.");setStatus("El sitio está listo, pero todavía hay que publicar el Worker gratuito de Cloudflare y pegar su URL en config.js.","error");return}
