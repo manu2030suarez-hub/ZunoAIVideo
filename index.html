@@ -43,6 +43,7 @@
           <div class="options-row"><label class="option-field">DURACIÓN DEL CLIP<select id="duration"><option value="3">3 segundos</option><option value="4" selected>4 segundos</option><option value="4.5">4,5 segundos</option></select></label></div>
           <button class="generate-button" id="generateBtn" type="button"><span>✧</span> Generar mi video <b>→</b></button>
           <p class="generation-note">Gratis mientras el espacio público de IA esté disponible. Puede haber cola y demoras.</p>
+          <div class="progress-wrap" id="progressWrap" hidden><div class="progress-meta"><span id="progressLabel">Preparando…</span><strong id="progressPercent">0%</strong></div><div class="progress-track" role="progressbar" aria-label="Progreso de generación" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressTrack"><span id="progressFill"></span></div><p class="progress-hint" id="progressHint">Esperando información del motor de IA…</p></div>
           <p class="generation-status" id="generationStatus" role="status" aria-live="polite"></p>
         </div>
       </div>
