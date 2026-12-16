@@ -1,11 +1,44 @@
 # ZUNO AI VIDEO
 
-Proyecto independiente para generar videos reales a partir de una fotografía y una descripción.
+Proyecto personal para animar una fotografía y generar un clip MP4 real a partir de una descripción.
 
-## Estado
+## Cómo funciona
 
-La interfaz inicial se está preparando. La generación real requiere conectar un motor de video que acepte image-to-video. No se simularán resultados ni se presentarán videos de muestra como generaciones.
+- Sitio estático publicado en GitHub Pages.
+- Modelo Wan 2.2 alojado en un Hugging Face Space público.
+- Cloudflare Worker gratuito como puente entre el sitio y Hugging Face (evita problemas CORS).
+- No se necesita una API key de Hugging Face en el navegador.
 
-## Importante sobre el modo gratuito
+## Importante: límites del modo gratuito
 
-El sitio está pensado para uso personal. El alojamiento estático puede ser gratuito, pero la generación de video consume GPU; ningún sitio web estático puede ejecutar modelos grandes de video por sí solo. La integración final debe usar un servicio con cuota gratuita vigente o ejecutar un modelo abierto en un equipo compatible. No se deben publicar claves API en el navegador.
+La GPU del Space es compartida. Puede haber cola, arranque en frío, interrupciones o límites de uso; el servicio público puede cambiar o dejar de estar disponible. La configuración actual limita la duración a 4,5 segundos. No hay garantía de disponibilidad ni de generación ilimitada. El alojamiento del sitio y el Worker tienen planes gratuitos, sujetos a sus límites.
+
+La imagen seleccionada se envía al Space público de Hugging Face para procesar el video. No subas fotografías de otras personas sin su permiso.
+
+## Publicar la web
+
+El workflow `.github/workflows/pages.yml` publica automáticamente la raíz del repositorio en GitHub Pages cada vez que se actualiza `main`. En GitHub, abrí Settings → Pages y seleccioná GitHub Actions como fuente si todavía no está configurado.
+
+URL esperada: https://manu2030suarez-hub.github.io/ZunoAIVideo/
+
+## Activar la generación real (una sola vez)
+
+1. Entrá en Cloudflare → Workers & Pages → Create application → Create Worker.
+2. Poné como nombre `zuno-ai-video` y crealo.
+3. Abrí Edit code y reemplazá el contenido por el archivo `worker/index.js` de este repositorio. Guardá y desplegá.
+4. En Settings → Variables and Secrets → Variables, agregá:
+   - `ALLOWED_ORIGINS` = `https://manu2030suarez-hub.github.io`
+   - `HF_SPACE_BASE` = `https://cbensimon-wan2-2-fp8da-aoti-preview2.hf.space`
+   - `HF_FN_NAME` = `generate_video`
+5. Copiá la URL `workers.dev` que Cloudflare asignó al Worker.
+6. Abrí `config.js` en GitHub y reemplazá la cadena vacía por esa URL, por ejemplo: `window.ZUNO_WORKER_URL = "https://zuno-ai-video.tu-cuenta.workers.dev";`
+7. Guardá el cambio. GitHub Pages volverá a publicar la web automáticamente.
+8. Comprobá que la dirección del Worker terminada en `/health` devuelva `{"ok":true,...}`.
+
+## Controles
+
+El Worker acepta únicamente imágenes JPG, PNG o WEBP de hasta 8 MB, limita la descripción a 1200 caracteres y valida el origen del sitio para CORS. No almacena imágenes ni videos en una base de datos.
+
+## Créditos
+
+La integración de proxy está adaptada del proyecto [NiftyVid](https://github.com/IgorCSIS/nifty-vid), distribuido bajo licencia MIT. La generación usa el Space público [Wan 2.2 Fast Preview](https://huggingface.co/spaces/cbensimon/wan2-2-fp8da-aoti-preview2).
