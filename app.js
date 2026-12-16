@@ -1,20 +1,95 @@
-const input=document.getElementById('photoInput');
-const zone=document.getElementById('dropZone');
-const preview=document.getElementById('photoPreview');
-const empty=document.getElementById('uploadEmpty');
-const remove=document.getElementById('removePhoto');
-const promptBox=document.getElementById('prompt');
-const count=document.getElementById('charCount');
-const toast=document.getElementById('toast');
-let photoUrl='';
+const WORKER_URL=(window.ZUNO_WORKER_URL||"").replace(/\/$/,"");
+const HF_SPACE_BASE="https://cbensimon-wan2-2-fp8da-aoti-preview2.hf.space";
+const input=document.getElementById("photoInput");
+const zone=document.getElementById("dropZone");
+const preview=document.getElementById("photoPreview");
+const empty=document.getElementById("uploadEmpty");
+const remove=document.getElementById("removePhoto");
+const promptBox=document.getElementById("prompt");
+const count=document.getElementById("charCount");
+const toast=document.getElementById("toast");
+const status=document.getElementById("generationStatus");
+const generate=document.getElementById("generateBtn");
+const emptyResult=document.getElementById("emptyResult");
+const videoResult=document.getElementById("videoResult");
+const resultVideo=document.getElementById("resultVideo");
+const downloadVideo=document.getElementById("downloadVideo");
+const resultState=document.getElementById("resultState");
+let photoUrl="";
 let toastTimer;
-function notify(message){toast.textContent=message;toast.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove('show'),3600)}
-function loadPhoto(file){if(!file)return;if(!['image/jpeg','image/png','image/webp'].includes(file.type)){notify('Elegí una imagen JPG, PNG o WEBP.');return}if(file.size>12*1024*1024){notify('La imagen supera el límite de 12 MB.');return}if(photoUrl)URL.revokeObjectURL(photoUrl);photoUrl=URL.createObjectURL(file);preview.src=photoUrl;preview.hidden=false;empty.hidden=true;remove.hidden=false}
-input.addEventListener('change',()=>loadPhoto(input.files[0]));
-remove.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();if(photoUrl)URL.revokeObjectURL(photoUrl);photoUrl='';input.value='';preview.removeAttribute('src');preview.hidden=true;empty.hidden=false;remove.hidden=true});
-['dragenter','dragover'].forEach(type=>zone.addEventListener(type,e=>{e.preventDefault();zone.classList.add('drag')}));
-['dragleave','drop'].forEach(type=>zone.addEventListener(type,e=>{e.preventDefault();zone.classList.remove('drag')}));
-zone.addEventListener('drop',e=>loadPhoto(e.dataTransfer.files[0]));
-promptBox.addEventListener('input',()=>count.textContent=promptBox.value.length);
-document.querySelectorAll('[data-prompt]').forEach(button=>button.addEventListener('click',()=>{promptBox.value=button.dataset.prompt;count.textContent=promptBox.value.length;promptBox.focus()}));
-document.getElementById('generateBtn').addEventListener('click',()=>{if(!input.files.length){notify('Primero subí una fotografía.');return}if(!promptBox.value.trim()){notify('Describí qué querés que suceda en el video.');return}notify('La interfaz está lista, pero falta conectar un motor real de generación de video. No se creó ningún video todavía.')});
+let busy=false;
+function notify(message){toast.textContent=message;toast.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove("show"),4000)}
+function setStatus(message,tone="info"){status.textContent=message;status.dataset.tone=tone}
+function loadPhoto(file){
+ if(!file)return;
+ if(!["image/jpeg","image/png","image/webp"].includes(file.type)){notify("Elegí una imagen JPG, PNG o WEBP.");return}
+ if(file.size>8*1024*1024){notify("La imagen supera el límite de 8 MB.");return}
+ if(photoUrl)URL.revokeObjectURL(photoUrl);
+ photoUrl=URL.createObjectURL(file);preview.src=photoUrl;preview.hidden=false;empty.hidden=true;remove.hidden=false;
+}
+input.addEventListener("change",()=>loadPhoto(input.files[0]));
+remove.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();if(photoUrl)URL.revokeObjectURL(photoUrl);photoUrl="";input.value="";preview.removeAttribute("src");preview.hidden=true;empty.hidden=false;remove.hidden=true});
+["dragenter","dragover"].forEach(type=>zone.addEventListener(type,e=>{e.preventDefault();zone.classList.add("drag")}));
+["dragleave","drop"].forEach(type=>zone.addEventListener(type,e=>{e.preventDefault();zone.classList.remove("drag")}));
+zone.addEventListener("drop",e=>loadPhoto(e.dataTransfer.files[0]));
+promptBox.addEventListener("input",()=>count.textContent=promptBox.value.length);
+document.querySelectorAll("[data-prompt]").forEach(button=>button.addEventListener("click",()=>{promptBox.value=button.dataset.prompt;count.textContent=promptBox.value.length;promptBox.focus()}));
+function extractVideoUrl(value){
+ if(typeof value==="string")return value.startsWith("http")?value:HF_SPACE_BASE+"/gradio_api/file="+value;
+ if(value&&typeof value==="object"){
+  if(typeof value.url==="string")return value.url;
+  if(typeof value.path==="string")return HF_SPACE_BASE+"/gradio_api/file="+value.path;
+ }
+ return "";
+}
+function parseEvent(raw){
+ let name="message";const lines=[];
+ for(const line of raw.split("\n")){if(line.startsWith("event:"))name=line.slice(6).trim();else if(line.startsWith("data:"))lines.push(line.slice(5).trim())}
+ return lines.length?{name,data:lines.join("\n")}:null;
+}
+async function consumeStream(stream){
+ const reader=stream.getReader();const decoder=new TextDecoder();let buffer="";
+ while(true){
+  const {value,done}=await reader.read();if(done)break;
+  buffer+=decoder.decode(value,{stream:true});
+  const chunks=buffer.split(/\r?\n\r?\n/);buffer=chunks.pop()||"";
+  for(const chunk of chunks){
+   const event=parseEvent(chunk);if(!event)continue;
+   if(event.name==="error"){
+    let message=event.data;try{const parsed=JSON.parse(event.data);if(typeof parsed==="string")message=parsed}catch{}
+    throw new Error(message||"El motor informó un error.");
+   }
+   if(event.name==="complete"){
+    let result;try{result=JSON.parse(event.data)}catch{throw new Error("El motor devolvió un resultado ilegible.")}
+    const url=extractVideoUrl(Array.isArray(result)?result[0]:result);
+    if(!url)throw new Error("La generación terminó, pero no llegó el archivo de video.");
+    return url;
+   }
+  }
+ }
+ throw new Error("La conexión terminó antes de recibir el video. Probá otra vez con una escena más sencilla.");
+}
+function setBusy(value){busy=value;generate.disabled=value;generate.innerHTML=value?"<span>◌</span> Generando video…":"<span>✧</span> Generar mi video <b>→</b>"}
+async function generateVideo(){
+ if(busy)return;
+ if(!input.files.length){notify("Primero subí una fotografía.");return}
+ if(!promptBox.value.trim()){notify("Describí qué querés que suceda en el video.");return}
+ if(!WORKER_URL){notify("Falta configurar la dirección del motor. Revisá config.js y los pasos de instalación.");setStatus("El sitio está listo, pero todavía hay que publicar el Worker gratuito de Cloudflare y pegar su URL en config.js.","error");return}
+ setBusy(true);setStatus("Preparando tu imagen y enviándola al modelo Wan 2.2…");
+ emptyResult.hidden=true;videoResult.hidden=true;resultState.textContent="Generando…";
+ let loadingIndex=0;
+ const messages=["Subiendo tu fotografía…","Esperando un espacio libre en la GPU…","La IA está animando la escena…","Procesando los fotogramas…","Preparando el MP4…"];
+ const timer=setInterval(()=>{loadingIndex=Math.min(loadingIndex+1,messages.length-1);setStatus(messages[loadingIndex])},10000);
+ try{
+  const form=new FormData();form.append("image",input.files[0]);form.append("params",JSON.stringify({prompt:promptBox.value.trim(),duration_seconds:Number(document.getElementById("duration").value)}));
+  const response=await fetch(WORKER_URL+"/generate",{method:"POST",body:form});
+  if(!response.ok||!response.body){let message="Error HTTP "+response.status;try{const data=await response.json();if(data.error)message=data.error}catch{}throw new Error(message)}
+  const videoUrl=await consumeStream(response.body);
+  resultVideo.src=videoUrl;downloadVideo.href=videoUrl;downloadVideo.target="_blank";downloadVideo.rel="noreferrer";videoResult.hidden=false;emptyResult.hidden=true;resultState.textContent="Video listo";setStatus("¡Tu video está generado! Podés reproducirlo y descargarlo.","success");
+  resultVideo.load();
+ }catch(error){
+  emptyResult.hidden=false;videoResult.hidden=true;resultState.textContent="No se pudo generar";
+  setStatus((error instanceof Error?error.message:String(error))+" Si el espacio está ocupado, esperá un momento y reintentá.","error");
+ }finally{clearInterval(timer);setBusy(false)}
+}
+generate.addEventListener("click",generateVideo);
