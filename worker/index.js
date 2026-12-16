@@ -1,0 +1,60 @@
+// ZUNO AI VIDEO — free image-to-video proxy
+// Uses the public Wan 2.2 Hugging Face Space. GPU is shared and availability is not guaranteed.
+// Adapted from the MIT-licensed NiftyVid project: https://github.com/IgorCSIS/nifty-vid
+const DEFAULT_NEGATIVE_PROMPT = "色调艳丽, 过曝, 静态, 细节模糊不清, 字幕, 风格, 作品, 画作, 画面, 静止, 整体发灰, 最差质量, 低质量, JPEG压缩残留, 丑陋的, 残缺的, 多余的手指, 画得不好的手部, 画得不好的脸部, 畸形的, 毁容的, 形态畸形的肢体, 手指融合, 静止不动的画面, 杂乱的背景, 三条腿, 背景人很多, 倒着走";
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const origin = request.headers.get("Origin") || "";
+    if (request.method === "OPTIONS") return cors(new Response(null, {status:204}), origin, env);
+    if (request.method === "GET" && url.pathname === "/health") {
+      return cors(json({ok:true, provider:"Hugging Face Space / Wan 2.2"}), origin, env);
+    }
+    if (request.method !== "POST" || url.pathname !== "/generate") {
+      return cors(json({error:"Ruta no encontrada"} ,404), origin, env);
+    }
+    try {
+      const form = await request.formData();
+      const image = form.get("image");
+      const raw = form.get("params");
+      if (!(image instanceof File)) return cors(json({error:"Falta la fotografía."},400),origin,env);
+      if (!["image/jpeg","image/png","image/webp"].includes(image.type)) return cors(json({error:"Usá JPG, PNG o WEBP."},400),origin,env);
+      if (image.size > 8*1024*1024) return cors(json({error:"La foto debe pesar 8 MB o menos."},413),origin,env);
+      let params = {};
+      try { const parsed = JSON.parse(typeof raw === "string" ? raw : "{}"); if(parsed && typeof parsed==="object") params=parsed; } catch {}
+      const prompt = typeof params.prompt === "string" ? params.prompt.trim().slice(0,1200) : "";
+      if (!prompt) return cors(json({error:"Escribí una descripción para el video."},400),origin,env);
+      const base = env.HF_SPACE_BASE || "https://cbensimon-wan2-2-fp8da-aoti-preview2.hf.space";
+      const fn = env.HF_FN_NAME || "generate_video";
+      const upload = new FormData();
+      upload.append("files",image,image.name || "zuno-photo.png");
+      const up = await fetch(base+"/gradio_api/upload",{method:"POST",body:upload});
+      if(!up.ok) throw new Error("No se pudo subir la foto al motor de IA ("+up.status+"). Probá de nuevo en unos minutos.");
+      const paths = await up.json();
+      if(!Array.isArray(paths)||!paths[0]) throw new Error("El motor devolvió una respuesta de subida inesperada.");
+      const path=paths[0];
+      const fileData={path,url:base+"/gradio_api/file="+path,orig_name:image.name||"zuno-photo.png",size:null,mime_type:image.type,meta:{_type:"gradio.FileData"}};
+      const data=[fileData,null,prompt,6,DEFAULT_NEGATIVE_PROMPT,Math.min(4.5,Math.max(0.5,Number(params.duration_seconds)||4)),1,1,42,true,6,"UniPCMultistep",3.0,16,false,true];
+      const job=await fetch(base+"/gradio_api/call/"+fn,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({data})});
+      if(!job.ok) throw new Error("No se pudo iniciar la generación ("+job.status+"). El servicio puede estar ocupado.");
+      const jobBody=await job.json();
+      if(!jobBody.event_id) throw new Error("El motor no devolvió un identificador de generación.");
+      const stream=await fetch(base+"/gradio_api/call/"+fn+"/"+jobBody.event_id,{headers:{Accept:"text/event-stream"}});
+      if(!stream.ok||!stream.body) throw new Error("No se pudo abrir el resultado del motor ("+stream.status+").");
+      return cors(new Response(stream.body,{status:200,headers:{"Content-Type":"text/event-stream; charset=utf-8","Cache-Control":"no-cache, no-transform","X-Accel-Buffering":"no"}}),origin,env);
+    } catch(error) {
+      return cors(json({error:error instanceof Error?error.message:"Error inesperado al generar."},500),origin,env);
+    }
+  }
+};
+function json(data,status=200){return new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json"}})}
+function cors(response,origin,env){
+  const allowed=(env.ALLOWED_ORIGINS||"https://manu2030suarez-hub.github.io").split(",").map(x=>x.trim());
+  const headers=new Headers(response.headers);
+  if(origin && allowed.includes(origin)){headers.set("Access-Control-Allow-Origin",origin);headers.set("Vary","Origin");}
+  headers.set("Access-Control-Allow-Methods","GET, POST, OPTIONS");
+  headers.set("Access-Control-Allow-Headers","Content-Type");
+  headers.set("Access-Control-Max-Age","86400");
+  return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
+}
