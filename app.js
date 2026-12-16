@@ -54,7 +54,7 @@ zone.addEventListener("drop",e=>loadPhoto(e.dataTransfer.files[0]));
 promptBox.addEventListener("input",()=>count.textContent=promptBox.value.length);
 document.querySelectorAll("[data-prompt]").forEach(button=>button.addEventListener("click",()=>{promptBox.value=button.dataset.prompt;count.textContent=promptBox.value.length;promptBox.focus()}));
 function extractVideoUrl(value){
- if(typeof value==="string")return value.startsWith("http")?value:HF_SPACE_BASE+"/gradio_api/file="+value;
+ if(typeof value==="string")return value.startsWith("http")?value:base+"/gradio_api/file="+value;
  if(value&&typeof value==="object"){
   if(typeof value.url==="string")return value.url;
   if(typeof value.path==="string")return HF_SPACE_BASE+"/gradio_api/file="+value.path;
