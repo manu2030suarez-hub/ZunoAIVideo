@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#090812" />
+  <meta name="description" content="ZUNO AI VIDEO — convierte una foto y una idea en un video con inteligencia artificial." />
+  <title>ZUNO AI VIDEO</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="ambient ambient-a"></div><div class="ambient ambient-b"></div>
+  <header class="topbar">
+    <a class="brand" href="#home" aria-label="ZUNO AI VIDEO inicio"><span class="brand-mark"><i></i><i></i><i></i></span><span>ZUNO <b>AI VIDEO</b></span></a>
+    <div class="top-actions"><span class="private-pill"><span></span> ESPACIO PRIVADO</span><a class="github-link" href="https://github.com/manu2030suarez-hub/ZunoAIVideo" target="_blank" rel="noreferrer">Proyecto <span>↗</span></a></div>
+  </header>
+  <main id="home">
+    <section class="hero">
+      <div class="eyebrow"><span class="spark">✳</span> TU IMAGINACIÓN, EN MOVIMIENTO</div>
+      <h1>Tu foto. Tu idea.<br><span>Una nueva realidad.</span></h1>
+      <p class="hero-copy">Contanos qué querés ver y prepará tu imagen. ZUNO AI VIDEO está diseñado para convertir tus ideas en escenas cinematográficas.</p>
+    </section>
+    <section class="workspace" aria-label="Crear video">
+      <div class="workspace-head"><div><div class="step-label">CREADOR DE VIDEO <span>01 / 01</span></div><h2>Crear una escena</h2></div><div class="mode-chip"><span class="live-dot"></span> Image to video</div></div>
+      <div class="creator-grid">
+        <div class="left-column">
+          <div class="field-title"><span class="number">01</span><div><h3>Tu imagen de referencia</h3><p>Subí una foto clara. Idealmente, tu rostro debe verse bien.</p></div></div>
+          <label class="upload-zone" id="dropZone" for="photoInput">
+            <input id="photoInput" type="file" accept="image/png,image/jpeg,image/webp" hidden />
+            <div class="upload-empty" id="uploadEmpty"><div class="upload-icon">↑</div><strong>Arrastrá tu foto aquí</strong><span>o <u>buscá un archivo</u> en tu dispositivo</span><small>JPG, PNG o WEBP · Máximo 12 MB</small></div>
+            <img id="photoPreview" class="photo-preview" alt="Vista previa de la foto" hidden />
+            <button class="remove-photo" id="removePhoto" type="button" aria-label="Quitar fotografía" hidden>×</button>
+          </label>
+          <div class="privacy-note"><span>◇</span> La foto se utiliza como referencia. No la publiques si no tenés permiso para usarla.</div>
+        </div>
+        <div class="right-column">
+          <div class="field-title"><span class="number">02</span><div><h3>Describí tu video</h3><p>Cuanto más específica sea la escena, mejor.</p></div></div>
+          <label class="prompt-wrap" for="prompt"><textarea id="prompt" maxlength="1200" placeholder="Ej.: Quiero aparecer caminando lentamente por una avenida futurista de noche. La cámara me sigue suavemente, hay luces violetas reflejadas en el suelo mojado y el resultado parece una película... "></textarea><span class="char-count"><b id="charCount">0</b> / 1200</span></label>
+          <div class="prompt-tools"><span>✧ Ideas para inspirarte</span><div class="suggestions"><button type="button" data-prompt="Estoy caminando por una ciudad futurista de noche, luces cinematográficas, cámara siguiéndome suavemente, estilo película realista.">Ciudad futurista</button><button type="button" data-prompt="Estoy en una playa al atardecer, el viento mueve suavemente mi ropa y la cámara realiza un travelling cinematográfico.">Atardecer</button><button type="button" data-prompt="Estoy entrando a una escena de acción cinematográfica, cámara dinámica, iluminación dramática y movimiento natural realista.">Escena de acción</button></div></div>
+          <div class="options-row"><label class="option-field">FORMATO<select id="aspect"><option value="9:16">Vertical · 9:16</option><option value="16:9">Horizontal · 16:9</option><option value="1:1">Cuadrado · 1:1</option></select></label><label class="option-field">DURACIÓN<select id="duration"><option value="5">5 segundos</option><option value="8">8 segundos</option><option value="10">10 segundos</option></select></label></div>
+          <button class="generate-button" id="generateBtn" type="button"><span>✧</span> Generar mi video <b>→</b></button>
+          <p class="generation-note">La generación real se habilitará al conectar un motor de video gratuito.</p>
+        </div>
+      </div>
+    </section>
+    <section class="result-section"><div class="result-heading"><div><div class="step-label">TU CONTENIDO</div><h2>Mis creaciones</h2></div><span class="count-pill">0 videos</span></div><div class="empty-result"><div class="film-icon">▧</div><strong>Tu primera creación empieza acá</strong><p>Cuando conectemos el motor de generación, tus videos aparecerán en esta sección.</p></div></section>
+    <footer><a class="brand footer-brand" href="#home"><span class="brand-mark"><i></i><i></i><i></i></span><span>ZUNO <b>AI VIDEO</b></span></a><span>Un proyecto personal · Hecho para crear</span></footer>
+  </main>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>
